@@ -6,3 +6,5 @@ edition = "2024"
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
+flate2 = "1.1.11"
+sha2 = "0.11.3"
