@@ -1,4 +1,6 @@
 mod repository;
+mod objects;
+mod index;
 
 use clap::{Parser, Subcommand};
 
@@ -33,7 +35,7 @@ fn main() -> anyhow::Result<()> {
 
     match cli.command {
         Commands::Init => repository::init()?,
-        Commands::Add { path } => println!("Adding: {path}"),
+        Commands::Add { path } => index::add(&path)?,
         Commands::Commit { message } => println!("Commit: {message}"),
         Commands::Status => {
             let root = repository::find_root()?;
