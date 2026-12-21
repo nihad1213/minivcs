@@ -45,10 +45,10 @@ pub fn add(path: &str) -> anyhow::Result<()> {
         anyhow::bail!("Only files can be added at this stage.");
     }
 
-    if relative_path.starts_with(".minivcs") {
+    if relative_path.components().any(|component| component.as_os_str() == ".minivcs") {
         anyhow::bail!("Cannot add MiniVCS internal files.");
     }
-
+    
     let content = fs::read(&file_path)?;
 
     let hash = crate::objects::write_object(&content)?;
