@@ -50,7 +50,7 @@ fn main() -> anyhow::Result<()> {
         Commands::Commit { message } => commit::create(&message)?,
         Commands::Status => index::status()?,
         Commands::Log => commit::log()?,
-        Commands::Diff => println!("Diff command"),
+        Commands::Diff => diff::show()?,
         Commands::Branch => println!("Branch command"),
         Commands::Checkout { name } => println!("Checkout: {name}"),
     }
