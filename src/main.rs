@@ -1,6 +1,7 @@
 mod repository;
 mod objects;
 mod index;
+mod commit;
 
 use clap::{Parser, Subcommand};
 
@@ -36,7 +37,7 @@ fn main() -> anyhow::Result<()> {
     match cli.command {
         Commands::Init => repository::init()?,
         Commands::Add { path } => index::add(&path)?,
-        Commands::Commit { message } => println!("Commit: {message}"),
+        Commands::Commit { message } => commit::create(&message)?,
         Commands::Status => index::status()?,
         Commands::Log => println!("Log command"),
         Commands::Diff => println!("Diff command"),
