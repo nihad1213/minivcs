@@ -91,3 +91,50 @@ pub fn create(message: &str) -> anyhow::Result<()> {
 
     Ok(())
 }
+
+pub fn log() -> anyhow::Result<()> {
+    let root = crate::repository::find_root()?;
+
+    let head_path = root.join(".minivcs/HEAD");
+    let head_content = fs::read_to_string(head_path)?;
+
+    let reference = head_content
+        .trim()
+        .strip_prefix("ref: ")
+        .ok_or_else(|| anyhow::anyhow!("Invalid HEAD reference."))?;
+
+    let branch_path = root.join(".minivcs").join(reference);
+
+    let mut current_hash = fs::read_to_string(branch_path)?
+        .trim()
+        .to_string();
+
+    if current_hash.is_empty() {
+        println!("No commits yet.");
+        return Ok(());
+    }
+
+    println!("Commit history:\n");
+
+    loop {
+        let (object_type, content) =
+            crate::objects::read_object(&current_hash)?;
+
+        if object_type != "commit" {
+            anyhow::bail!("Invalid commit object.");
+        }
+
+        let commit: Commit = serde_json::from_slice(&content)?;
+
+        println!("commit {}", current_hash);
+        println!("Date:   {}", commit.timestamp);
+        println!("Message: {}\n", commit.message);
+
+        match commit.parent {
+            Some(parent_hash) => current_hash = parent_hash,
+            None => break,
+        }
+    }
+
+    Ok(())
+}
