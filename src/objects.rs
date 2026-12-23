@@ -92,3 +92,12 @@ pub fn read_object(hash: &str) -> anyhow::Result<(String, Vec<u8>)> {
 
     Ok((object_type.to_string(), content))
 }
+
+pub fn calculate_blob_hash(content: &[u8]) -> String {
+    let header = format!("blob {}\0", content.len());
+
+    let mut object_data = header.into_bytes();
+    object_data.extend_from_slice(content);
+
+    calculate_hash(&object_data)
+}

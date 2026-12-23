@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use walkdir::WalkDir;
-use std::collections::HashSet;
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub struct IndexEntry {
@@ -34,8 +34,7 @@ pub fn save_index(root: &Path, entries: &[IndexEntry]) -> anyhow::Result<()> {
 }
 
 pub fn add(path: &str) -> anyhow::Result<()> {
-    let root = crate::repository::find_root()?;
-    let root = root.canonicalize()?;
+    let root = crate::repository::find_root()?.canonicalize()?;
 
     let file_path = Path::new(path).canonicalize()?;
 
@@ -47,10 +46,13 @@ pub fn add(path: &str) -> anyhow::Result<()> {
         anyhow::bail!("Only files can be added at this stage.");
     }
 
-    if relative_path.components().any(|component| component.as_os_str() == ".minivcs") {
+    if relative_path
+        .components()
+        .any(|component| component.as_os_str() == ".minivcs")
+    {
         anyhow::bail!("Cannot add MiniVCS internal files.");
     }
-    
+
     let content = fs::read(&file_path)?;
 
     let hash = crate::objects::write_object(&content)?;
@@ -76,27 +78,92 @@ pub fn add(path: &str) -> anyhow::Result<()> {
 }
 
 pub fn status() -> anyhow::Result<()> {
-    let root = crate::repository::find_root()?;
-    let root = root.canonicalize()?;
+    let root = crate::repository::find_root()?.canonicalize()?;
 
     let entries = load_index(&root)?;
 
-    let staged_paths: HashSet<String> = entries
+    let index_map: HashMap<String, String> = entries
         .iter()
-        .map(|entry| entry.path.clone())
+        .map(|entry| (entry.path.clone(), entry.hash.clone()))
         .collect();
 
-    println!("Repository: {}", root.display());
+    let head_path = root.join(".minivcs/HEAD");
+    let head_content = fs::read_to_string(head_path)?;
 
-    if !entries.is_empty() {
-        println!("\nChanges to be committed:");
+    let reference = head_content
+        .trim()
+        .strip_prefix("ref: ")
+        .ok_or_else(|| anyhow::anyhow!("Invalid HEAD reference."))?;
 
-        for entry in &entries {
-            println!("  added: {}", entry.path);
+    let branch_path = root.join(".minivcs").join(reference);
+
+    let parent_hash = fs::read_to_string(branch_path)?
+        .trim()
+        .to_string();
+
+    let mut head_map: HashMap<String, String> = HashMap::new();
+
+    if !parent_hash.is_empty() {
+        let (object_type, content) =
+            crate::objects::read_object(&parent_hash)?;
+
+        if object_type != "commit" {
+            anyhow::bail!("Invalid commit object.");
+        }
+
+        let commit: crate::commit::Commit =
+            serde_json::from_slice(&content)?;
+
+        head_map = commit
+            .files
+            .into_iter()
+            .map(|entry| (entry.path, entry.hash))
+            .collect();
+    }
+
+    let mut staged_added = Vec::new();
+    let mut staged_modified = Vec::new();
+    let mut staged_deleted = Vec::new();
+
+    for (path, hash) in &index_map {
+        match head_map.get(path) {
+            None => staged_added.push(path.clone()),
+
+            Some(old_hash) if old_hash != hash => {
+                staged_modified.push(path.clone());
+            }
+
+            _ => {}
         }
     }
 
-    let mut untracked_files = Vec::new();
+    for path in head_map.keys() {
+        if !index_map.contains_key(path) {
+            staged_deleted.push(path.clone());
+        }
+    }
+
+    let mut unstaged_modified = Vec::new();
+    let mut deleted = Vec::new();
+    let mut untracked = Vec::new();
+
+    for (path, expected_hash) in &index_map {
+        let file_path = root.join(path);
+
+        if !file_path.is_file() {
+            deleted.push(path.clone());
+            continue;
+        }
+
+        let content = fs::read(&file_path)?;
+
+        let current_hash =
+            crate::objects::calculate_blob_hash(&content);
+
+        if &current_hash != expected_hash {
+            unstaged_modified.push(path.clone());
+        }
+    }
 
     for entry in WalkDir::new(&root)
         .into_iter()
@@ -114,22 +181,66 @@ pub fn status() -> anyhow::Result<()> {
             .to_string_lossy()
             .replace('\\', "/");
 
-        if !staged_paths.contains(&relative_path) {
-            untracked_files.push(relative_path);
+        if !index_map.contains_key(&relative_path) {
+            untracked.push(relative_path);
         }
     }
 
-    untracked_files.sort();
+    staged_added.sort();
+    staged_modified.sort();
+    staged_deleted.sort();
+    unstaged_modified.sort();
+    deleted.sort();
+    untracked.sort();
 
-    if !untracked_files.is_empty() {
+    println!("Repository: {}", root.display());
+
+    if !staged_added.is_empty()
+        || !staged_modified.is_empty()
+        || !staged_deleted.is_empty()
+    {
+        println!("\nChanges to be committed:");
+
+        for path in &staged_added {
+            println!("  added: {path}");
+        }
+
+        for path in &staged_modified {
+            println!("  modified: {path}");
+        }
+
+        for path in &staged_deleted {
+            println!("  deleted: {path}");
+        }
+    }
+
+    if !unstaged_modified.is_empty() || !deleted.is_empty() {
+        println!("\nChanges not staged for commit:");
+
+        for path in &unstaged_modified {
+            println!("  modified: {path}");
+        }
+
+        for path in &deleted {
+            println!("  deleted: {path}");
+        }
+    }
+
+    if !untracked.is_empty() {
         println!("\nUntracked files:");
 
-        for file in &untracked_files {
-            println!("  {file}");
+        for path in &untracked {
+            println!("  {path}");
         }
     }
 
-    if entries.is_empty() && untracked_files.is_empty() {
+    if staged_added.is_empty()
+        && staged_modified.is_empty()
+        && staged_deleted.is_empty()
+        && unstaged_modified.is_empty()
+        && deleted.is_empty()
+        && untracked.is_empty()
+    {
         println!("\nNothing to commit, working tree clean.");
     }
 
