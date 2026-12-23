@@ -4,7 +4,7 @@ use std::path::Path;
 use walkdir::WalkDir;
 use std::collections::HashSet;
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub struct IndexEntry {
     pub path: String,
     pub hash: String,
