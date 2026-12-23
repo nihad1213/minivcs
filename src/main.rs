@@ -2,6 +2,7 @@ mod repository;
 mod objects;
 mod index;
 mod commit;
+mod diff;
 
 use clap::{Parser, Subcommand};
 
