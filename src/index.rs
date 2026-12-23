@@ -246,3 +246,47 @@ pub fn status() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+
+pub fn remove(path: &str) -> anyhow::Result<()> {
+    let root = crate::repository::find_root()?.canonicalize()?;
+
+    let file_path = Path::new(path).canonicalize()?;
+
+    let relative_path = file_path
+        .strip_prefix(&root)
+        .map_err(|_| anyhow::anyhow!("Cannot remove files outside the repository."))?;
+
+    if !file_path.is_file() {
+        anyhow::bail!("Only files can be removed at this stage.");
+    }
+
+    if relative_path
+        .components()
+        .any(|component| component.as_os_str() == ".minivcs")
+    {
+        anyhow::bail!("Cannot remove MiniVCS internal files.");
+    }
+
+    let relative_path = relative_path
+        .to_string_lossy()
+        .replace('\\', "/");
+
+    let mut entries = load_index(&root)?;
+
+    let original_len = entries.len();
+
+    entries.retain(|entry| entry.path != relative_path);
+
+    if entries.len() == original_len {
+        anyhow::bail!("File is not tracked by MiniVCS.");
+    }
+
+    fs::remove_file(&file_path)?;
+
+    save_index(&root, &entries)?;
+
+    println!("Removed: {relative_path}");
+
+    Ok(())
+}

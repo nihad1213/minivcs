@@ -15,17 +15,25 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     Init,
+
     Add {
         path: String,
     },
+
+    Rm {
+        path: String,
+    },
+
     Commit {
         #[arg(short, long)]
         message: String,
     },
+
     Status,
     Log,
     Diff,
     Branch,
+
     Checkout {
         name: String,
     },
@@ -37,6 +45,7 @@ fn main() -> anyhow::Result<()> {
     match cli.command {
         Commands::Init => repository::init()?,
         Commands::Add { path } => index::add(&path)?,
+        Commands::Rm { path } => index::remove(&path)?,
         Commands::Commit { message } => commit::create(&message)?,
         Commands::Status => index::status()?,
         Commands::Log => commit::log()?,
