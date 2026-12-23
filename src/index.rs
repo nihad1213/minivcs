@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
+use walkdir::WalkDir;
+use std::collections::HashSet;
+use walkdir::WalkDir;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct IndexEntry {
@@ -69,6 +72,67 @@ pub fn add(path: &str) -> anyhow::Result<()> {
     save_index(&root, &entries)?;
 
     println!("Added: {relative_path}");
+
+    Ok(())
+}
+
+pub fn status() -> anyhow::Result<()> {
+    let root = crate::repository::find_root()?;
+    let root = root.canonicalize()?;
+
+    let entries = load_index(&root)?;
+
+    let staged_paths: HashSet<String> = entries
+        .iter()
+        .map(|entry| entry.path.clone())
+        .collect();
+
+    println!("Repository: {}", root.display());
+
+    if !entries.is_empty() {
+        println!("\nChanges to be committed:");
+
+        for entry in &entries {
+            println!("  added: {}", entry.path);
+        }
+    }
+
+    let mut untracked_files = Vec::new();
+
+    for entry in WalkDir::new(&root)
+        .into_iter()
+        .filter_entry(|entry| entry.file_name() != ".minivcs")
+    {
+        let entry = entry?;
+
+        if !entry.file_type().is_file() {
+            continue;
+        }
+
+        let relative_path = entry
+            .path()
+            .strip_prefix(&root)?
+            .to_string_lossy()
+            .replace('\\', "/");
+
+        if !staged_paths.contains(&relative_path) {
+            untracked_files.push(relative_path);
+        }
+    }
+
+    untracked_files.sort();
+
+    if !untracked_files.is_empty() {
+        println!("\nUntracked files:");
+
+        for file in &untracked_files {
+            println!("  {file}");
+        }
+    }
+
+    if entries.is_empty() && untracked_files.is_empty() {
+        println!("\nNothing to commit, working tree clean.");
+    }
 
     Ok(())
 }
