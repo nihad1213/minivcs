@@ -37,10 +37,7 @@ fn main() -> anyhow::Result<()> {
         Commands::Init => repository::init()?,
         Commands::Add { path } => index::add(&path)?,
         Commands::Commit { message } => println!("Commit: {message}"),
-        Commands::Status => {
-            let root = repository::find_root()?;
-            println!("Repository: {}", root.display());
-        },
+        Commands::Status => index::status()?,
         Commands::Log => println!("Log command"),
         Commands::Diff => println!("Diff command"),
         Commands::Branch => println!("Branch command"),

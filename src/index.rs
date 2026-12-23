@@ -3,7 +3,6 @@ use std::fs;
 use std::path::Path;
 use walkdir::WalkDir;
 use std::collections::HashSet;
-use walkdir::WalkDir;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct IndexEntry {
