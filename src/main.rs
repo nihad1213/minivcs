@@ -39,7 +39,7 @@ fn main() -> anyhow::Result<()> {
         Commands::Add { path } => index::add(&path)?,
         Commands::Commit { message } => commit::create(&message)?,
         Commands::Status => index::status()?,
-        Commands::Log => println!("Log command"),
+        Commands::Log => commit::log()?,
         Commands::Diff => println!("Diff command"),
         Commands::Branch => println!("Branch command"),
         Commands::Checkout { name } => println!("Checkout: {name}"),
