@@ -3,6 +3,7 @@ mod objects;
 mod index;
 mod commit;
 mod diff;
+mod refs;
 
 use clap::{Parser, Subcommand};
 
@@ -33,7 +34,9 @@ enum Commands {
     Status,
     Log,
     Diff,
-    Branch,
+    Branch {
+        name: Option<String>,
+    },
 
     Checkout {
         name: String,
@@ -51,8 +54,8 @@ fn main() -> anyhow::Result<()> {
         Commands::Status => index::status()?,
         Commands::Log => commit::log()?,
         Commands::Diff => diff::show()?,
-        Commands::Branch => println!("Branch command"),
-        Commands::Checkout { name } => println!("Checkout: {name}"),
+        Commands::Branch { name } => refs::branch(name.as_deref())?,
+        Commands::Checkout { name } => refs::checkout(&name)?,
     }
 
     Ok(())
